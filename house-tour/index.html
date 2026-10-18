@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>3D Home Tour</title>
+  <meta name="description" content="Walk through this home in interactive 3D — right in your browser.">
+  <meta name="theme-color" content="#15130f">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" tabindex="0" aria-label="Interactive 3D view of the home"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="title"></h1>
+      <p id="subtitle"></p>
+    </div>
+    <div class="actions">
+      <a id="cta" class="btn primary" target="_blank" rel="noopener" hidden></a>
+      <button id="help-btn" class="btn icon" aria-label="Controls help" title="Controls (H)">?</button>
+      <button id="fs-btn" class="btn icon" aria-label="Toggle fullscreen" title="Fullscreen">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="room-label" aria-live="polite"></div>
+
+  <div id="minimap-wrap">
+    <button id="map-toggle" class="map-toggle" aria-label="Toggle floor plan" title="Floor plan (M)">Floor plan</button>
+    <canvas id="minimap" aria-label="Floor plan — click to jump"></canvas>
+  </div>
+
+  <nav id="rooms" aria-label="Rooms"></nav>
+  <p id="disclaimer"></p>
+
+  <div id="joystick" hidden><div id="joy-knob"></div></div>
+  <div id="fade"></div>
+
+  <section id="intro">
+    <div class="card">
+      <p class="eyebrow">Interactive 3D tour</p>
+      <h2 id="intro-title"></h2>
+      <p id="intro-sub" class="muted"></p>
+      <ul class="howto" id="intro-desktop">
+        <li><b>Drag</b> to look around</li>
+        <li><b>Click the floor</b> to walk there</li>
+        <li><b>W A S D</b> / arrow keys to walk, <b>Shift</b> to hurry</li>
+      </ul>
+      <ul class="howto" id="intro-touch">
+        <li><b>Drag</b> to look around</li>
+        <li><b>Tap the floor</b> to walk there</li>
+        <li>Use the <b>joystick</b> to walk freely</li>
+      </ul>
+      <button id="start" class="btn primary big" disabled>Loading…</button>
+    </div>
+  </section>
+
+  <section id="help" hidden>
+    <div class="card">
+      <h2>Controls</h2>
+      <ul class="howto" id="help-desktop">
+        <li><b>Drag</b> — look around</li>
+        <li><b>Click floor</b> — walk to that spot</li>
+        <li><b>W A S D / ↑ ↓</b> — walk · <b>Shift</b> — faster</li>
+        <li><b>← → / Q E</b> — turn</li>
+        <li><b>Scroll</b> — step forward / back</li>
+        <li><b>M</b> — floor plan · <b>H</b> — this help</li>
+      </ul>
+      <ul class="howto" id="help-touch">
+        <li><b>Drag</b> — look around</li>
+        <li><b>Tap floor</b> — walk to that spot</li>
+        <li><b>Joystick</b> — walk freely</li>
+        <li><b>Floor plan</b> — tap a spot to jump there</li>
+      </ul>
+      <p class="muted">Use the room buttons at the bottom to jump straight to a room.</p>
+      <button id="help-close" class="btn primary">Got it</button>
+    </div>
+  </section>
+
+  <noscript><p class="noscript">This 3D tour needs JavaScript and WebGL.</p></noscript>
+  <script type="module" src="main.js"></script>
+  <script>
+    // Friendly message if WebGL is unavailable.
+    (function () {
+      var c = document.createElement('canvas');
+      var ok = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
+      if (!ok) document.getElementById('start').outerHTML =
+        '<p class="muted">Your browser or device does not support WebGL, which this 3D tour needs. Try a recent version of Chrome, Safari, Edge or Firefox.</p>';
+    })();
+  </script>
+</body>
+</html>
