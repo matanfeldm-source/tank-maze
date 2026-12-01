@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>מפקד הצבא — פרוטוטייפ</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#12161c;color:#e8eef5;font-family:system-ui,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  #top{width:100%;max-width:820px;display:flex;gap:14px;padding:8px 12px;font-size:15px;background:#1b222c}
+  #top span{white-space:nowrap}
+  #stage{position:relative;width:100%;max-width:820px;aspect-ratio:16/10}
+  canvas{width:100%;height:100%;background:#26331f;display:block;touch-action:none}
+  #ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,14,20,.88);padding:16px;text-align:center;overflow:auto}
+  #ui.hidden{display:none}
+  h1,h2{margin:0}
+  button{font:inherit;background:#3b82f6;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+  button:disabled{background:#3a4350;color:#8a95a3;cursor:default}
+  button.alt{background:#4b5563}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;width:100%}
+  .card{background:#222c39;border-radius:8px;padding:8px;font-size:14px}
+  .msg{min-height:1.4em;color:#fbbf24}
+  .army{font-size:26px;letter-spacing:2px}
+  #help{max-width:820px;font-size:13px;color:#8a95a3;padding:6px 12px}
+</style>
+</head>
+<body>
+<div id="top"><span id="tCoins"></span><span id="tChests"></span><span id="tRun"></span></div>
+<div id="stage"><canvas id="cv" width="800" height="500"></canvas><div id="ui"></div></div>
+<div id="help">תנועה: חצים / WASD, או לגעת/ללחוץ במקום שאליו המפקד צריך ללכת. המפקד תוקף אוטומטית, החיילים נלחמים לבד.</div>
+<script>
+// ---------- נתונים ----------
+const TYPES = {
+  sword:  {name:'לוחם חרב', icon:'⚔️', hp:30, dmg:6,  rng:24,  spd:70, cd:.6,  col:'#60a5fa'},
+  archer: {name:'קשת',      icon:'🏹', hp:18, dmg:5,  rng:150, spd:60, cd:.9,  col:'#34d399'},
+  tank:   {name:'מגן',      icon:'🛡️', hp:75, dmg:3,  rng:24,  spd:48, cd:.8,  col:'#a78bfa'},
+  mage:   {name:'קוסם',     icon:'🔮', hp:20, dmg:13, rng:115, spd:55, cd:1.6, col:'#f472b6'},
+};
+const ALL = Object.keys(TYPES);
+const STAGES = 3, ROOMS = 3; // 3 חדרים רגילים + בוס בכל שלב
+const CHEST_PRICE = 30;
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+
+// ---------- מטא (נשמר בין ריצות) ----------
+let meta = JSON.parse(localStorage.getItem('armyMeta')||'null') || {coins:0, chests:1, unlocked:['sword'], lvl:{sword:1}, cmd:{hp:0,dmg:0,spd:0}};
+const save = () => localStorage.setItem('armyMeta', JSON.stringify(meta));
+const cmdCost = k => 20 + meta.cmd[k]*15;
+
+// ---------- ריצה נוכחית ----------
+let run = null, B = null; // B = קרב
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const ui = document.getElementById('ui');
+
+function hud(){
+  tCoins.textContent = '🪙 ' + meta.coins;
+  tChests.textContent = '📦 ' + meta.chests;
+  tRun.textContent = run ? `שלב ${run.stage}/${STAGES} · חדר ${run.room<=ROOMS?run.room+'/'+ROOMS:'בוס'} · צבא: ${run.army.length}` : 'בסיס';
+}
+function show(html){ ui.innerHTML = html; ui.classList.remove('hidden'); hud(); }
+function hide(){ ui.classList.add('hidden'); hud(); }
+const armyStr = a => a.length ? a.map(t=>TYPES[t].icon).join(' ') : '— אין חיילים —';
+
+// ---------- בסיס ----------
+function base(msg=''){
+  run = null; B = null;
+  const soldiers = ALL.map(t=>{
+    const u = meta.unlocked.includes(t);
+    return `<div class="card">${TYPES[t].icon} ${TYPES[t].name}<br>${u?`רמה ${meta.lvl[t]}`:'🔒 נעול'}</div>`;
+  }).join('');
+  const cmd = [['hp','❤️ חיים'],['dmg','⚔️ נזק'],['spd','👟 מהירות']].map(([k,n])=>
+    `<button onclick="upCmd('${k}')" ${meta.coins<cmdCost(k)?'disabled':''}>${n} (${meta.cmd[k]}) — ${cmdCost(k)}🪙</button>`).join(' ');
+  show(`<h1>🏰 הבסיס</h1>
+    <div class="msg">${msg}</div>
+    <div class="grid">${soldiers}</div>
+    <div>שדרוג המפקד: ${cmd}</div>
+    <div>
+      <button onclick="openChest(false)" ${meta.chests<1?'disabled':''}>📦 פתח תיבה (${meta.chests})</button>
+      <button class="alt" onclick="openChest(true)" ${meta.coins<CHEST_PRICE?'disabled':''}>קנה ופתח תיבה — ${CHEST_PRICE}🪙</button>
+    </div>
+    <button onclick="startRun()" style="font-size:20px;padding:12px 28px">⚔️ התחל מסע</button>`);
+}
+function upCmd(k){ const c=cmdCost(k); if(meta.coins<c)return; meta.coins-=c; meta.cmd[k]++; save(); base('המפקד שודרג!'); }
+function openChest(buy){
+  if(buy){ if(meta.coins<CHEST_PRICE)return; meta.coins-=CHEST_PRICE; } else { if(meta.chests<1)return; meta.chests--; }
+  const locked = ALL.filter(t=>!meta.unlocked.includes(t));
+  let m;
+  if(locked.length && Math.random()<.6){
+    const t = rnd(locked); meta.unlocked.push(t); meta.lvl[t]=1;
+    m = `🎉 חייל חדש נפתח: ${TYPES[t].icon} ${TYPES[t].name}! עכשיו תוכל למצוא אותו במסעות.`;
+  } else {
+    const t = rnd(meta.unlocked); meta.lvl[t]++;
+    m = `⬆️ ${TYPES[t].icon} ${TYPES[t].name} שודרג לרמה ${meta.lvl[t]}`;
+  }
+  save(); base(m);
+}
+
+// ---------- מסע ----------
+function startRun(){
+  const hp = 100 + meta.cmd.hp*25;
+  run = {stage:1, room:1, army:['sword','sword'], hp, maxHp:hp, found:0, earned:0};
+  roomScreen('המסע מתחיל. הצבא שלך מחכה.');
+}
+function roomScreen(msg){
+  const boss = run.room>ROOMS;
+  show(`<h2>שלב ${run.stage} — ${boss?'👹 חדר הבוס':'חדר '+run.room}</h2>
+    <div class="msg">${msg||''}</div>
+    <div>המפקד: ❤️ ${Math.round(run.hp)}/${run.maxHp}</div>
+    <div class="army">${armyStr(run.army)}</div>
+    <button onclick="startBattle()" style="font-size:20px;padding:12px 28px">${boss?'להילחם בבוס':'היכנס לחדר'}</button>`);
+}
+function afterRoom(){
+  // מציאת חיילים ותיבות בדרך
+  let msg = '';
+  if(Math.random()<.6){
+    const t = rnd(meta.unlocked); run.army.push(t); msg += `מצאת חייל: ${TYPES[t].icon} ${TYPES[t].name}! `;
+  }
+  if(Math.random()<.3){ meta.chests++; msg += '📦 מצאת תיבה לבסיס! '; save(); }
+  run.hp = Math.min(run.maxHp, run.hp + run.maxHp*.25);
+  run.room++;
+  roomScreen(msg || 'החדר נקי. ממשיכים.');
+}
+function endRun(won){
+  const bonus = won ? 60 : 0;
+  meta.coins += run.earned + bonus; save();
+  const m = won ? `🏆 ניצחת את כל השלבים! (סוף "ניצחון" — בהמשך יהיו עוד סופים). קיבלת ${run.earned+bonus}🪙` : `💀 המפקד נפל. הצבא אבד. קיבלת ${run.earned}🪙`;
+  base(m);
+}
+
+// ---------- קרב ----------
+function mk(type, team, x, y, lvl=1, mul=1, big=false){
+  const T = TYPES[type], s = (1+.2*(lvl-1))*mul;
+  return {type, team, x, y, hp:T.hp*s, max:T.hp*s, dmg:T.dmg*(1+.2*(lvl-1))*(big?1.5:Math.sqrt(mul)),
+          rng:T.rng*(big?1.3:1), spd:T.spd, cd:T.cd, t:Math.random()*T.cd, r:big?30:12, big, fx:0};
+}
+function startBattle(){
+  const units = [];
+  const cmd = mk('sword','p',90,250,1); cmd.cmd=true; cmd.hp=run.hp; cmd.max=run.maxHp; cmd.dmg=9+meta.cmd.dmg*2.5; cmd.rng=34; cmd.r=16; cmd.spd=105+meta.cmd.spd*10; cmd.cd=.45;
+  units.push(cmd);
+  run.army.forEach((t,i)=>units.push(mk(t,'p',50+Math.random()*60,150+Math.random()*200,meta.lvl[t]||1)));
+  const k = (run.stage-1)*.7 + (run.room-1)*.12 + 1;
+  if(run.room>ROOMS){
+    units.push(mk('tank','e',680,250,1,5*k,true));
+    for(let i=0;i<2+run.stage;i++) units.push(mk(rnd(ALL),'e',640+Math.random()*100,100+Math.random()*300,1,k*.8));
+  } else {
+    const n = 2+run.stage+run.room;
+    for(let i=0;i<n;i++) units.push(mk(rnd(ALL),'e',600+Math.random()*150,80+Math.random()*340,1,k));
+  }
+  B = {units, fx:[], over:false, target:null, last:performance.now()};
+  hide(); requestAnimationFrame(loop);
+}
+const keys = {};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1; if(B)e.preventDefault&&['arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase())&&e.preventDefault();});
+addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);
+function pt(e){ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*800/r.width, y:(e.clientY-r.top)*500/r.height}; }
+let down=false;
+cv.addEventListener('pointerdown',e=>{down=true; if(B)B.target=pt(e);});
+cv.addEventListener('pointermove',e=>{if(down&&B)B.target=pt(e);});
+addEventListener('pointerup',()=>{down=false;});
+
+function nearest(u, list){ let b=null,bd=1e9; for(const o of list){const d=Math.hypot(o.x-u.x,o.y-u.y); if(d<bd){bd=d;b=o;}} return [b,bd]; }
+
+function update(dt){
+  const U = B.units;
+  const cmd = U.find(u=>u.cmd);
+  for(const u of U){
+    if(u.hp<=0) continue;
+    u.t -= dt; u.fx = Math.max(0,u.fx-dt);
+    const foes = U.filter(o=>o.team!==u.team && o.hp>0);
+    if(!foes.length) continue;
+    let mx=0,my=0;
+    if(u.cmd){
+      if(keys.arrowleft||keys.a)mx--; if(keys.arrowright||keys.d)mx++; if(keys.arrowup||keys.w)my--; if(keys.arrowdown||keys.s)my++;
+      if(!mx&&!my&&B.target){ const dx=B.target.x-u.x, dy=B.target.y-u.y, d=Math.hypot(dx,dy); if(d>8){mx=dx/d;my=dy/d;} else if(!down) B.target=null; }
+    } else {
+      const [f,d] = nearest(u,foes);
+      if(d>u.rng){ mx=(f.x-u.x)/d; my=(f.y-u.y)/d; }
+    }
+    const l=Math.hypot(mx,my)||1;
+    u.x = Math.max(u.r,Math.min(800-u.r,u.x+mx/l*u.spd*dt*(mx||my?1:0)));
+    u.y = Math.max(u.r,Math.min(500-u.r,u.y+my/l*u.spd*dt*(mx||my?1:0)));
+    // התקפה
+    const [f,d] = nearest(u,foes);
+    if(f && d<=u.rng+f.r && u.t<=0){
+      u.t = u.cd; f.hp -= u.dmg; f.fx=.12;
+      B.fx.push({x1:u.x,y1:u.y,x2:f.x,y2:f.y,t:.12,ranged:u.rng>60,col:TYPES[u.type].col});
+    }
+  }
+  // הדיפה כדי שלא יחפפו
+  for(const a of U) for(const b of U){ if(a===b||a.hp<=0||b.hp<=0)continue; const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),m=a.r+b.r;
+    if(d>0&&d<m){const p=(m-d)/2; if(!a.cmd){a.x-=dx/d*p;a.y-=dy/d*p;} if(!b.cmd){b.x+=dx/d*p;b.y+=dy/d*p;}}}
+  B.fx.forEach(f=>f.t-=dt); B.fx=B.fx.filter(f=>f.t>0);
+  // סיום
+  if(cmd.hp<=0){ B.over=true; run.hp=0; setTimeout(()=>endRun(false),700); }
+  else if(!U.some(u=>u.team==='e'&&u.hp>0)){
+    B.over=true;
+    const boss = run.room>ROOMS, reward = 8 + run.stage*4 + (boss?25:0);
+    run.earned += reward;
+    run.hp = cmd.hp;
+    run.army = U.filter(u=>u.team==='p'&&!u.cmd&&u.hp>0).map(u=>u.type);
+    setTimeout(()=>{
+      if(boss){
+        if(run.stage>=STAGES) return endRun(true);
+        run.stage++; run.room=1; run.hp=Math.min(run.maxHp,run.hp+run.maxHp*.5);
+        return roomScreen(`👹 הבוס נפל! +${reward}🪙. עוברים לשלב ${run.stage}.`);
+      }
+      const keep = run.army.length;
+      afterRoom();
+    },700);
+  }
+}
+
+function draw(){
+  ctx.fillStyle='#26331f'; ctx.fillRect(0,0,800,500);
+  ctx.strokeStyle='#33442b'; ctx.lineWidth=1;
+  for(let x=0;x<800;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,500);ctx.stroke();}
+  for(let y=0;y<500;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(800,y);ctx.stroke();}
+  for(const f of B.fx){ ctx.strokeStyle=f.col; ctx.lineWidth=f.ranged?2:4; ctx.beginPath(); ctx.moveTo(f.x1,f.y1); ctx.lineTo(f.x2,f.y2); ctx.stroke(); }
+  if(B.target){ ctx.strokeStyle='#ffffff55'; ctx.beginPath(); ctx.arc(B.target.x,B.target.y,10,0,7); ctx.stroke(); }
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const u of B.units){
+    if(u.hp<=0) continue;
+    ctx.fillStyle = u.fx>0 ? '#fff' : (u.team==='p' ? '#1e3a8a' : '#7f1d1d');
+    ctx.strokeStyle = u.cmd ? '#fbbf24' : (u.team==='p' ? '#60a5fa' : '#f87171'); ctx.lineWidth = u.cmd?4:2;
+    ctx.beginPath(); ctx.arc(u.x,u.y,u.r,0,7); ctx.fill(); ctx.stroke();
+    ctx.font = (u.r*1.2)+'px serif'; ctx.fillText(u.cmd?'👑':u.big?'👹':TYPES[u.type].icon,u.x,u.y+1);
+    const w=u.r*2; ctx.fillStyle='#000a'; ctx.fillRect(u.x-w/2,u.y-u.r-9,w,5);
+    ctx.fillStyle=u.team==='p'?'#4ade80':'#f87171'; ctx.fillRect(u.x-w/2,u.y-u.r-9,w*Math.max(0,u.hp/u.max),5);
+  }
+}
+function loop(now){
+  if(!B) return;
+  const dt = Math.min(.05,(now-B.last)/1000); B.last=now;
+  if(!B.over) update(dt);
+  draw();
+  if(B) requestAnimationFrame(loop);
+}
+
+base('ברוך הבא! פתח את התיבה הראשונה שלך כדי להתחיל.');
+</script>
+</body>
+</html>
