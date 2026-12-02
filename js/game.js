@@ -72,6 +72,11 @@ function updateHud(){
   if(prevScore[0]>=0 && score[0]!==prevScore[0]) bumpEl(sp);
   if(prevScore[1]>=0 && score[1]!==prevScore[1]) bumpEl(sb);
   prevScore=[score[0],score[1]];
+  for(const i of [0,1]){
+    const pe=document.getElementById('pips'+(i+1)); let h='';
+    for(let k=0;k<WIN;k++) h+='<i class="pip'+(k<score[i]?' on':'')+'"></i>';
+    pe.innerHTML=h;
+  }
   const el=document.getElementById('buffs'); el.innerHTML='';
   for(const i of ((mode==='duo'||mode==='online')?[0,1]:[0])){
     const t=tanks[i]; if(!t) continue;

@@ -148,21 +148,134 @@
   .abtn:active{filter:brightness(.85);transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
   footer{color:#54677a;font-size:11px;max-width:620px;text-align:center;flex:none}
 
-  /* ── phone on its side: controls move to both sides of the board ── */
+  /* ── touch controls: shared look ── */
+  .stickzone{background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.10),rgba(20,36,52,.55) 70%);
+    border:2px solid rgba(190,215,235,.28);box-shadow:inset 0 0 18px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.35)}
+  .stickzone::before{content:"";position:absolute;inset:18%;border-radius:50%;border:1px dashed rgba(190,215,235,.22)}
+  .stickzone.active{border-color:var(--p1);box-shadow:inset 0 0 18px rgba(0,0,0,.45),0 0 18px color-mix(in srgb,var(--p1) 45%,transparent)}
+  .pad.two .stickzone.active{border-color:var(--p2);box-shadow:inset 0 0 18px rgba(0,0,0,.45),0 0 18px color-mix(in srgb,var(--p2) 45%,transparent)}
+  .knob{background:radial-gradient(circle at 35% 30%,#fff9,var(--p1) 55%);box-shadow:0 4px 14px rgba(0,0,0,.5),inset 0 -3px 6px rgba(0,0,0,.25)}
+  .pad.two .knob{background:radial-gradient(circle at 35% 30%,#fff9,var(--p2) 55%)}
+  body.solo #pad2 .knob{background:radial-gradient(circle at 35% 30%,#fff9,#9fb8cf 55%)}
+  .abtn.fire{background:radial-gradient(circle at 35% 30%,#fff7,var(--p1) 60%);box-shadow:0 5px 0 rgba(0,0,0,.3),0 0 16px color-mix(in srgb,var(--p1) 35%,transparent)}
+  .pad.two .abtn.fire{background:radial-gradient(circle at 35% 30%,#fff7,var(--p2) 60%)}
+  .abtn.fire.down{filter:brightness(.85);transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+
+  /* ── phone on its side: map in the middle, shooting (left) and driving (right) float in the corners ── */
   body.land{gap:4px;padding:4px}
-  body.land footer{display:none}
+  body.land footer,body.land #help{display:none}
   body.land #hud{max-width:none;font-size:12px}
   body.land #wrap{flex:1;min-height:0}
   body.land #padsBottom{display:none}
-  body.land.padsOn .side{display:flex;justify-content:center;align-items:center;flex:none}
-  body.land.padsOn .side{align-items:stretch}
-  body.land .pad{flex-direction:column;flex:none;width:100%;height:100%;padding:4px;gap:8px;
-    justify-content:flex-start}
-  body.land .pad .padbtns{order:1;width:100%}
-  body.land .pad .stickzone{order:2;margin-top:auto}
-  body.land .padbtns{width:100%;min-width:0;flex:none}
-  body.land .stickzone{width:100px;height:100px}
-  body.land .knob{width:48px;height:48px;margin:-24px 0 0 -24px}
-  body.land .abtn{padding:16px 4px;font-size:16px}
-  body.land .abtn.mine{padding:5px 4px;font-size:11px}
-  body.padsOn:not(.land) #stage{max-width:min(620px, calc((100dvh - 375px) * 1.353))}
+  .corner{display:none}
+  body.cornerMode .corner{display:flex;position:fixed;bottom:max(8px,env(safe-area-inset-bottom));z-index:5;pointer-events:none}
+  body.cornerMode #cornerL{left:max(10px,env(safe-area-inset-left))}
+  body.cornerMode #cornerR{right:max(10px,env(safe-area-inset-right))}
+  body.cornerMode .pad{pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+    width:auto;height:auto;gap:8px;padding:0;background:none;border:0}
+  body.cornerMode .pad .padbtns{order:1;width:auto;flex-direction:row;align-items:flex-end;gap:10px}
+  body.cornerMode .pad .stickzone{order:2;margin:0}
+  body.cornerMode .stickzone{width:var(--stick);height:var(--stick);opacity:.92}
+  body.cornerMode .knob{width:calc(var(--stick)*.42);height:calc(var(--stick)*.42);
+    margin:calc(var(--stick)*-.21) 0 0 calc(var(--stick)*-.21)}
+  body.cornerMode .abtn.fire{width:calc(var(--stick)*.62);height:calc(var(--stick)*.62);border-radius:50%;padding:0;font-size:15px;opacity:.95}
+  body.cornerMode .abtn.mine{width:calc(var(--stick)*.42);height:calc(var(--stick)*.42);border-radius:50%;padding:0;font-size:10px;opacity:.9}
+  body.cornerMode.solo #pad2 .padbtns{display:none}
+  body{--stick:clamp(96px,min(24vh,19vw),150px)}
+  body.land #stage canvas{border-radius:10px}
+
+  /* ── portrait on a touch screen: the same split under the map — shooting left, driving right ── */
+  body.padsOn:not(.land) #padsBottom{flex-direction:row;align-items:stretch;justify-content:space-between;gap:10px}
+  body.padsOn:not(.land) .pad{flex-direction:column;flex:1;width:auto;gap:8px;padding:6px 4px;justify-content:flex-end}
+  body.padsOn:not(.land) .pad .padbtns{order:1;width:auto;flex-direction:row;gap:8px;align-items:flex-end}
+  body.padsOn:not(.land) .pad .stickzone{order:2;width:min(34vw,150px);height:min(34vw,150px)}
+  body.padsOn:not(.land) .abtn.fire{width:62px;height:62px;border-radius:50%;padding:0;font-size:14px}
+  body.padsOn:not(.land) .abtn.mine{width:44px;height:44px;border-radius:50%;padding:0;font-size:10px}
+  body.padsOn:not(.land) .knob{width:46%;height:46%;margin:-23% 0 0 -23%}
+  body.padsOn:not(.land).solo #pad2 .padbtns{display:none}
+  body.padsOn:not(.land) #stage{max-width:min(620px, calc((100dvh - 330px) * 1.353))}
+  body.padsOn:not(.land):not(.solo) #padsBottom{flex-direction:column}
+  body.padsOn:not(.land):not(.solo) .pad{flex-direction:row;width:100%}
+  body.padsOn:not(.land):not(.solo) .pad .padbtns{order:0}
+  body.padsOn:not(.land):not(.solo) #stage{max-width:min(620px, calc((100dvh - 375px) * 1.353))}
+  body.padsOn:not(.land):not(.solo) .pad .stickzone{order:0}
+  /* narrow phones: the top bar wraps instead of pushing the page sideways */
+  @media (max-width:480px){
+    #hud{flex-wrap:wrap;justify-content:center;row-gap:6px}
+    #hud .spacer{display:none}
+    #buffs{order:3;width:100%;justify-content:center}
+  }
+
+  /* ═════════ sci-fi theme: metal frame, neon sides, plated controls ═════════ */
+  .pad{--pc:var(--p1)}
+  .pad.two{--pc:var(--p2)}
+  body.solo .pad.two{--pc:var(--p1)}
+
+  /* map frame: steel rim, cyan glow on the left, red on the right, hazard plates */
+  canvas{border:1px solid #6f8aa3;border-radius:12px;
+    box-shadow:0 0 0 5px #1d2b3a,0 0 0 6px #5a738b,0 0 0 8px #0f1822,
+      -10px 0 26px -4px rgba(62,198,240,.55),10px 0 26px -4px rgba(242,112,79,.55),0 20px 50px var(--shadow)}
+  #stage::before,#stage::after{content:"";position:absolute;height:7px;border-radius:3px;z-index:3;pointer-events:none;
+    background:repeating-linear-gradient(135deg,#e0a81c 0 6px,#161616 6px 12px);border:1px solid #0b0f14}
+  #stage::before{top:-13px;left:10%;width:18%}
+  #stage::after{bottom:-13px;left:41%;width:18%}
+
+  /* scoreboard plate */
+  .score{direction:ltr;background:linear-gradient(#142233,#0c1520);border:1px solid #3f5d78;border-radius:12px;
+    padding:4px 14px;gap:7px;box-shadow:0 0 0 2px #0c141d,0 0 18px rgba(62,198,240,.18)}
+  .score .vs{font-size:11px;font-weight:800;letter-spacing:1px;color:#6f8aa3}
+  .score #n1,.score #n2{font-size:12px;color:#aebfce}
+  .pips{display:flex;gap:3px}
+  .pip{width:7px;height:7px;border-radius:50%;background:#1b2b3b;border:1px solid #3a526a;display:block}
+  .pips:not(.r) .pip.on{background:var(--p1);border-color:var(--p1);box-shadow:0 0 6px var(--p1)}
+  .pips.r .pip.on{background:var(--p2);border-color:var(--p2);box-shadow:0 0 6px var(--p2)}
+
+  /* control plates */
+  .plabel{display:none;font-size:10px;font-weight:700;letter-spacing:.5px;color:color-mix(in srgb,var(--pc) 70%,#fff);opacity:.85;order:3}
+  .stickzone .ar{position:absolute;font-style:normal;font-size:9px;line-height:1;color:var(--pc);opacity:.75;pointer-events:none}
+  .stickzone .ar.u{top:7%;left:50%;transform:translateX(-50%)}
+  .stickzone .ar.d{bottom:7%;left:50%;transform:translateX(-50%)}
+  .stickzone .ar.l{left:7%;top:50%;transform:translateY(-50%)}
+  .stickzone .ar.r{right:7%;top:50%;transform:translateY(-50%)}
+  body.solo #pad1 .stickzone .ar{display:none}
+  body.solo #pad1 .stickzone::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+    background:linear-gradient(var(--pc),var(--pc)) center/1.5px 70% no-repeat,linear-gradient(var(--pc),var(--pc)) center/70% 1.5px no-repeat;opacity:.35}
+  .stickzone{border:2px solid color-mix(in srgb,var(--pc) 70%,#223);
+    background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.08),rgba(10,20,32,.7) 72%)}
+  .stickzone::before{border:1px solid color-mix(in srgb,var(--pc) 40%,transparent)}
+  .stickzone.active{border-color:var(--pc);box-shadow:inset 0 0 18px rgba(0,0,0,.5),0 0 20px color-mix(in srgb,var(--pc) 55%,transparent)}
+  .pad .knob,body.solo #pad2 .knob{background:radial-gradient(circle at 35% 28%,#fffd,var(--pc) 58%,color-mix(in srgb,var(--pc) 60%,#000))}
+  .pad .abtn.fire{color:#06222e;background:radial-gradient(circle at 35% 28%,#fffc,var(--pc) 58%,color-mix(in srgb,var(--pc) 65%,#000));
+    border:2px solid color-mix(in srgb,var(--pc) 60%,#fff);display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 0 rgba(0,0,0,.35),0 0 18px color-mix(in srgb,var(--pc) 45%,transparent)}
+  .pad .abtn.fire svg{width:58%;height:58%}
+  .pad .abtn.mine{background:rgba(10,20,32,.75);color:#ffd166;border:2px solid #7a6420;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:0;font-size:8.5px;font-weight:700;line-height:1;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+  .pad .abtn.mine svg{width:46%;height:46%}
+
+  body.cornerMode .pad{background:linear-gradient(160deg,rgba(18,30,44,.86),rgba(8,14,22,.86));
+    border:1px solid color-mix(in srgb,var(--pc) 55%,#223);border-radius:20px 20px 20px 20px;padding:8px 10px 6px;
+    box-shadow:0 0 0 2px rgba(5,9,14,.7),0 0 22px color-mix(in srgb,var(--pc) 22%,transparent),inset 0 0 18px rgba(0,0,0,.4);
+    -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  body.cornerMode .stickzone{opacity:1}
+  body.cornerMode .plabel{display:block}
+
+  /* top bar in landscape play: scoreboard floats over the map's top edge, small tools sit in the top corners */
+  body.cornerMode #hud{position:fixed;top:3px;left:0;right:0;max-width:none;justify-content:center;pointer-events:none;z-index:6;padding:0}
+  body.cornerMode #hud>*{pointer-events:auto}
+  body.cornerMode #hud .spacer{display:none}
+  body.cornerMode #hud .iconbtn{width:30px;height:30px;font-size:13px;background:rgba(12,20,30,.8);border-color:#3f5d78}
+  body.cornerMode #hud #pause{order:2}
+  body.cornerMode #hud .score{order:1}
+  body.cornerMode #theme,body.cornerMode #legend,body.cornerMode #full,body.cornerMode #sound,body.cornerMode #restart{position:fixed;top:5px}
+  body.cornerMode #sound{left:calc(max(8px,env(safe-area-inset-left)))}
+  body.cornerMode #theme{left:calc(max(8px,env(safe-area-inset-left)) + 36px)}
+  body.cornerMode #legend{left:calc(max(8px,env(safe-area-inset-left)) + 72px)}
+  body.cornerMode #full{right:calc(max(8px,env(safe-area-inset-right)))}
+  body.cornerMode #restart{right:calc(max(8px,env(safe-area-inset-right)) + 36px)}
+  body.cornerMode #buffs{position:fixed;top:42px;left:50%;transform:translateX(-50%);z-index:6;pointer-events:none;max-height:none}
+  body.cornerMode #stage{margin-top:2px}
+  .pad.two .stickzone.active,.pad .stickzone.active{border-color:var(--pc);
+    box-shadow:inset 0 0 18px rgba(0,0,0,.5),0 0 20px color-mix(in srgb,var(--pc) 55%,transparent)}
+  body.cornerMode #hud #pause{position:fixed;top:5px;order:0;left:calc(50% + 158px)}
+  #stage::before{left:4%}

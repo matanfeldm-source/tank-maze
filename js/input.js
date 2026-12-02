@@ -27,8 +27,9 @@ cv.addEventListener('mousedown',e=>{e.preventDefault();const p=canvasPos(e);mous
 addEventListener('mouseup',()=>mouse.down=false);
 
 const sticks={move:null,aim:null};
+const padsShown=()=>document.body.classList.contains('padsOn');
 function touchStart(e){
-  if(mode==='duo') return;
+  if(mode==='duo'||padsShown()) return;
   for(const t of e.changedTouches){
     const p=canvasPos(t);
     const s={id:t.identifier,ox:p.x,oy:p.y,x:p.x,y:p.y};
@@ -38,7 +39,7 @@ function touchStart(e){
   e.preventDefault();
 }
 function touchMove(e){
-  if(mode==='duo') return;
+  if(mode==='duo'||padsShown()) return;
   for(const t of e.changedTouches){
     const p=canvasPos(t);
     for(const k of ['move','aim']) if(sticks[k]&&sticks[k].id===t.identifier){sticks[k].x=p.x;sticks[k].y=p.y;}
@@ -67,7 +68,7 @@ addEventListener('blur',()=>{
 });
 let lastTap=0;
 cv.addEventListener('touchstart',()=>{
-  if(mode==='duo') return;
+  if(mode==='duo'||padsShown()) return;
   const n=performance.now();
   if(n-lastTap<280){ if(netRole==='guest') netSendMine(); else dropMine(tanks[0]); }
   lastTap=n;
@@ -76,19 +77,24 @@ cv.addEventListener('touchstart',()=>{
 const padVec=[{x:0,y:0},{x:0,y:0}], padFire=[false,false];
 function bindPad(el,idx){
   const zone=el.querySelector('.stickzone'), knob=el.querySelector('.knob');
-  let id=null, ox=0, oy=0;
-  zone.addEventListener('pointerdown',e=>{
-    id=e.pointerId; zone.setPointerCapture(id); ox=e.clientX; oy=e.clientY;
-    padVec[idx].x=0; padVec[idx].y=0; zone.classList.add('active'); e.preventDefault();
-  });
-  zone.addEventListener('pointermove',e=>{
-    if(e.pointerId!==id) return;
-    let dx=e.clientX-ox, dy=e.clientY-oy;
-    const d=Math.hypot(dx,dy), max=50;
+  let id=null, cx=0, cy=0, max=40;
+  // fixed joystick: the knob follows the finger around the stick's centre, so what you
+  // see is what the tank gets. padVec is scaled to 0..50 so the game code stays unchanged.
+  function track(e){
+    let dx=e.clientX-cx, dy=e.clientY-cy;
+    const d=Math.hypot(dx,dy);
     if(d>max){dx*=max/d;dy*=max/d;}
-    padVec[idx].x=dx; padVec[idx].y=dy;
     knob.style.transform='translate('+dx+'px,'+dy+'px)';
+    padVec[idx].x=dx*50/max; padVec[idx].y=dy*50/max;
+  }
+  zone.addEventListener('pointerdown',e=>{
+    if(id!==null) return;
+    id=e.pointerId; try{zone.setPointerCapture(id);}catch(_){}
+    const r=zone.getBoundingClientRect();
+    cx=r.left+r.width/2; cy=r.top+r.height/2; max=r.width*0.34;
+    zone.classList.add('active'); track(e); e.preventDefault();
   });
+  zone.addEventListener('pointermove',e=>{ if(e.pointerId===id){ track(e); e.preventDefault(); } });
   const end=e=>{
     if(e.pointerId!==id) return;
     id=null; padVec[idx].x=0; padVec[idx].y=0; knob.style.transform='translate(0,0)';
@@ -97,8 +103,8 @@ function bindPad(el,idx){
   zone.addEventListener('pointerup',end);
   zone.addEventListener('pointercancel',end);
   const fb=el.querySelector('.fire');
-  fb.addEventListener('pointerdown',e=>{padFire[idx]=true;e.preventDefault();});
-  const off=()=>padFire[idx]=false;
+  fb.addEventListener('pointerdown',e=>{padFire[idx]=true;fb.classList.add('down');e.preventDefault();});
+  const off=()=>{padFire[idx]=false;fb.classList.remove('down');};
   fb.addEventListener('pointerup',off); fb.addEventListener('pointercancel',off); fb.addEventListener('pointerleave',off);
   el.querySelector('.mine').addEventListener('pointerdown',e=>{
     if(netRole==='guest') netSendMine(); else dropMine(tanks[mode==='duo'?idx:0]);
@@ -111,25 +117,27 @@ bindPad(pad1,0); bindPad(pad2,1);
 // ───────────────────────── layout (portrait / landscape) ─────────────────────────
 function layout(){
   const land = window.innerWidth > window.innerHeight;
-  const on = isTouch && phase!=='menu' && (mode==='duo' || land);
+  // pads show on touch devices during play: landscape (any mode) or portrait (any mode)
+  const on = isTouch && phase!=='menu';
+  const overlay = on && land;                 // landscape: pads float in the corners, map in the middle
   document.body.classList.toggle('land',land);
   document.body.classList.toggle('padsOn',on);
+  document.body.classList.toggle('cornerMode',overlay);
   document.body.classList.toggle('solo',mode!=='duo');
-  const sideL=document.getElementById('sideL'), sideR=document.getElementById('sideR');
   const stage=document.getElementById('stage');
-  if(land){ sideR.appendChild(pad1); sideL.appendChild(pad2); }
-  else { const pb=document.getElementById('padsBottom'); pb.appendChild(pad2); pb.appendChild(pad1); }
-  if(land){
-    const hudH=document.getElementById('hud').offsetHeight||32;
-    const sideW = on ? Math.round(Math.min(164,Math.max(102,innerWidth*0.17))) : 0;
-    const availH = innerHeight-hudH-14;
-    const availW = innerWidth-sideW*2-(on?24:12);
-    const w = Math.max(180,Math.min(availW, availH*(W/H)));
+  pad1.querySelector('.plabel').textContent = mode==='duo' ? 'תנועה' : 'כיוון וירי';
+  pad2.querySelector('.plabel').textContent = 'תנועה';
+  if(overlay){
+    // left corner = shooting (pad1: aim stick + fire + mine), right corner = driving (pad2)
+    const left=document.getElementById('cornerL'), right=document.getElementById('cornerR');
+    left.appendChild(pad1); right.appendChild(pad2);
+    const availH = innerHeight-34;           // leave room for the scoreboard that floats over the top edge
+    const w = Math.max(180,Math.min(innerWidth-8, availH*(W/H)));
     stage.style.width=w+'px'; stage.style.maxWidth='none';
-    sideL.style.width=sideR.style.width=sideW+'px';
-  }else{
+  } else {
+    const pb=document.getElementById('padsBottom');
+    pb.appendChild(pad2); pb.appendChild(pad1);
     stage.style.width=''; stage.style.maxWidth='';
-    sideL.style.width=sideR.style.width='';
   }
 }
 addEventListener('resize',layout);

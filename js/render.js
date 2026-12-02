@@ -46,17 +46,39 @@ function drawLaserSight(t){
 
 // ───────────────────────── draw ─────────────────────────
 function drawMaze(){
-  ctx.fillStyle='#16232f'; ctx.fillRect(0,0,W,H);
-  ctx.strokeStyle='rgba(255,255,255,.028)'; ctx.lineWidth=1;
-  for(let c=0;c<=COLS;c++){ctx.beginPath();ctx.moveTo(c*TILE,0);ctx.lineTo(c*TILE,H);ctx.stroke();}
-  for(let r=0;r<=ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*TILE);ctx.lineTo(W,r*TILE);ctx.stroke();}
+  // floor: dark navy, cyan glow on the left (player 1 side), red glow on the right
+  const g=ctx.createLinearGradient(0,0,W,0);
+  g.addColorStop(0,'#0e1c2a'); g.addColorStop(.5,'#0c1620'); g.addColorStop(1,'#1a1418');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  let rg=ctx.createRadialGradient(0,H*.5,0,0,H*.5,W*.55);
+  rg.addColorStop(0,'rgba(62,198,240,.13)'); rg.addColorStop(1,'rgba(62,198,240,0)');
+  ctx.fillStyle=rg; ctx.fillRect(0,0,W,H);
+  rg=ctx.createRadialGradient(W,H*.5,0,W,H*.5,W*.55);
+  rg.addColorStop(0,'rgba(242,112,79,.13)'); rg.addColorStop(1,'rgba(242,112,79,0)');
+  ctx.fillStyle=rg; ctx.fillRect(0,0,W,H);
+  // circuit-board grid with small crosses at the junctions
+  ctx.strokeStyle='rgba(140,190,230,.055)'; ctx.lineWidth=1;
+  for(let c=0;c<=COLS;c++){ctx.beginPath();ctx.moveTo(c*TILE+.5,0);ctx.lineTo(c*TILE+.5,H);ctx.stroke();}
+  for(let r=0;r<=ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*TILE+.5);ctx.lineTo(W,r*TILE+.5);ctx.stroke();}
+  ctx.strokeStyle='rgba(160,210,255,.12)';
+  for(let r=1;r<ROWS;r++)for(let c=1;c<COLS;c++){
+    const x=c*TILE+.5,y=r*TILE+.5;
+    ctx.beginPath();ctx.moveTo(x-2,y);ctx.lineTo(x+2,y);ctx.moveTo(x,y-2);ctx.lineTo(x,y+2);ctx.stroke();
+  }
+  // riveted metal blocks, tinted cool on the left and warm on the right
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
     if(!grid[r][c]) continue;
-    const x=c*TILE,y=r*TILE;
-    ctx.fillStyle='#0b131c'; ctx.fillRect(x+1,y+3,TILE-2,TILE-2);
-    ctx.fillStyle='#2d4459'; ctx.fillRect(x,y,TILE,TILE-2);
-    ctx.fillStyle='#3f5e78'; ctx.fillRect(x,y,TILE,3);
-    ctx.fillStyle='rgba(0,0,0,.18)'; ctx.fillRect(x,y+TILE-5,TILE,3);
+    const x=c*TILE,y=r*TILE, k=c/(COLS-1);
+    const R=Math.round(84+k*46), G=Math.round(110-k*14), B=Math.round(138-k*38);
+    ctx.fillStyle='rgba(0,0,0,.5)'; ctx.fillRect(x+1,y+3,TILE-1,TILE-1);
+    ctx.fillStyle='rgb('+R+','+G+','+B+')'; ctx.fillRect(x,y,TILE,TILE-2);
+    ctx.fillStyle='rgba(0,0,0,.28)'; ctx.fillRect(x+4,y+4,TILE-8,TILE-10);          // recessed plate
+    ctx.fillStyle='rgba(255,255,255,.07)'; ctx.fillRect(x+4,y+4,TILE-8,2);
+    ctx.fillStyle='rgba(255,255,255,.34)'; ctx.fillRect(x,y,TILE,2);                // bevel
+    ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fillRect(x,y,2,TILE-2);
+    ctx.fillStyle='rgba(0,0,0,.32)'; ctx.fillRect(x,y+TILE-5,TILE,3);
+    ctx.fillStyle='rgba(255,255,255,.3)';                                          // rivets
+    for(const [dx,dy] of [[3,3],[TILE-4,3],[3,TILE-7],[TILE-4,TILE-7]]){ ctx.fillRect(x+dx,y+dy,1.6,1.6); }
   }
 }
 function roundRect(x,y,w,h,r){
@@ -86,6 +108,11 @@ function drawTank(t){
   ctx.fillStyle=col; ctx.beginPath(); ctx.arc(0,0,6,0,7); ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(-1.5,-1.5,2.4,0,7); ctx.fill();
   ctx.restore();
+  if(isTouch && t.human && t.alive && mode!=='duo' && (padVec[0].x||padVec[0].y)){   // aim guide while the shooting stick is held
+    ctx.save(); ctx.strokeStyle='rgba(255,255,255,.28)'; ctx.lineWidth=1.5; ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(t.x+Math.cos(t.turret)*14,t.y+Math.sin(t.turret)*14);
+    ctx.lineTo(t.x+Math.cos(t.turret)*62,t.y+Math.sin(t.turret)*62); ctx.stroke(); ctx.restore();
+  }
   if(t.shield){
     ctx.strokeStyle='rgba(121,192,255,'+(.55+.3*Math.sin(time*8))+')';
     ctx.lineWidth=2; ctx.beginPath(); ctx.arc(t.x,t.y,TANK_R+5,0,7); ctx.stroke();

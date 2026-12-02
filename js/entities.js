@@ -100,16 +100,16 @@ function killTank(t){
 }
 
 // ───────────────────────── movement & control ─────────────────────────
-function moveTank(t,dx,dy,dt){
+function moveTank(t,dx,dy,dt,ana=1){
   const len=Math.hypot(dx,dy);
   if(len<.01) return;
   dx/=len; dy/=len;
   if(t.buffs.reverse){ dx=-dx; dy=-dy; }
   const base=t.human?92:DIFF[diff].speed;
-  const sp=base*(t.buffs.speed?1.55:1)*(t.buffs.sludge?.45:1);
+  const sp=base*(t.buffs.speed?1.55:1)*(t.buffs.sludge?.45:1)*ana;
   const want=Math.atan2(dy,dx);
   const d=((want-t.ang+Math.PI*3)%(Math.PI*2))-Math.PI;
-  t.ang+=d*Math.min(1,dt*11);
+  t.ang+=d*Math.min(1,dt*14);
   const nx=t.x+dx*sp*dt, ny=t.y+dy*sp*dt;
   if(!hitsWall(nx,t.y,TANK_R)) t.x=nx;
   if(!hitsWall(t.x,ny,TANK_R)) t.y=ny;
@@ -131,8 +131,14 @@ function updateHuman(t,idx,dt){
       const vx=sticks.move.x-sticks.move.ox, vy=sticks.move.y-sticks.move.oy;
       if(Math.hypot(vx,vy)>7){dx+=vx;dy+=vy;}
     }
-    const mv=padVec[1];                      // left side pad = driving
+    const mv=padVec[1];                      // right side pad = driving
     if(Math.hypot(mv.x,mv.y)>6){ dx+=mv.x; dy+=mv.y; }
+  }
+  // gentle push on the stick = slow creep, full push = full speed (keys always full speed)
+  let ana=1;
+  if(!(keys[km.up]||keys[km.down]||keys[km.left]||keys[km.right])){
+    const v=mode==='duo'?padVec[idx]:padVec[1], m=Math.hypot(v.x,v.y);
+    if(m>6) ana=Math.min(1,.45+m/50*.75);
   }
   let shooting = keys[km.fire] || (km.fire2 && keys[km.fire2]);
   if(mode==='duo'){ if(padFire[idx]) shooting=true; }
@@ -142,7 +148,7 @@ function updateHuman(t,idx,dt){
     if(shooting && t.rc.arm<=0) detonate(t.rc);
     return;
   }
-  moveTank(t,dx,dy,dt);
+  moveTank(t,dx,dy,dt,ana);
   if(mode==='duo'){
     t.turret=t.ang;
     if(padFire[idx]) shooting=true;
