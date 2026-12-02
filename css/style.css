@@ -279,3 +279,22 @@
     box-shadow:inset 0 0 18px rgba(0,0,0,.5),0 0 20px color-mix(in srgb,var(--pc) 55%,transparent)}
   body.cornerMode #hud #pause{position:fixed;top:5px;order:0;left:calc(50% + 158px)}
   #stage::before{left:4%}
+
+  /* ═════════ two players, landscape: four corner pods (fire+mine above / stick below on the left, mirrored on the right) ═════════ */
+  .pod{display:contents}
+  body.cornerMode:not(.solo){--pod:min(calc(100dvh/2 - 28px),150px);--stick:calc(var(--pod) - 40px)}
+  body.cornerMode:not(.solo) .pad{display:contents}
+  body.cornerMode:not(.solo) .pod{display:flex;position:fixed;z-index:5;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;width:var(--pod);height:var(--pod);padding:6px;border-radius:20px;pointer-events:auto;
+    background:linear-gradient(145deg,rgba(22,33,49,.86),rgba(8,14,22,.9));
+    border:1px solid color-mix(in srgb,var(--pc) 55%,#223);
+    box-shadow:0 0 0 2px rgba(5,9,14,.7),0 0 20px color-mix(in srgb,var(--pc) 22%,transparent),inset 0 0 18px rgba(0,0,0,.4)}
+  body.cornerMode:not(.solo) #pad1 .podA{left:max(8px,env(safe-area-inset-left));top:44px}
+  body.cornerMode:not(.solo) #pad1 .podB{left:max(8px,env(safe-area-inset-left));bottom:8px}
+  body.cornerMode:not(.solo) #pad2 .podB{right:max(8px,env(safe-area-inset-right));top:44px}
+  body.cornerMode:not(.solo) #pad2 .podA{right:max(8px,env(safe-area-inset-right));bottom:8px}
+  body.cornerMode:not(.solo) .podA .padbtns{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;width:auto}
+  body.cornerMode:not(.solo) .podA .abtn.fire{width:calc(var(--pod)*.52);height:calc(var(--pod)*.52)}
+  body.cornerMode:not(.solo) .podA .abtn.mine{width:calc(var(--pod)*.3);height:calc(var(--pod)*.3)}
+  body.cornerMode:not(.solo) .podB .stickzone{margin:0}
+  body.cornerMode:not(.solo) .podB .plabel{display:block;margin-top:0}
